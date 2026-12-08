@@ -49,14 +49,10 @@ section{padding:clamp(1.5rem,4vw,2.5rem) 0 clamp(2rem,5vw,3rem)}
 
 /* ========== 3. BACKDROP ========== */
 .aurora{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
-.aurora i{position:absolute;width:46vmax;height:46vmax;border-radius:50%;filter:blur(90px);opacity:.5;animation:drift 26s ease-in-out infinite alternate}
+.aurora i{position:absolute;width:46vmax;height:46vmax;border-radius:50%;filter:blur(90px);opacity:.5}
 .aurora i:nth-child(1){background:var(--peri);top:-18%;left:-10%}
-.aurora i:nth-child(2){background:var(--lagoon);bottom:-22%;right:-8%;animation-delay:-9s}
-.aurora i:nth-child(3){background:var(--apricot);width:26vmax;height:26vmax;top:38%;left:46%;opacity:.28;animation-delay:-16s}
-@keyframes drift{to{transform:translate3d(8vw,6vh,0) scale(1.15)}}
-#quarks{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
-.spot{position:fixed;inset:0;z-index:-1;pointer-events:none;
-  background:radial-gradient(520px circle at var(--cx,50%) var(--cy,30%),rgba(255,255,255,.09),transparent 60%)}
+.aurora i:nth-child(2){background:var(--lagoon);bottom:-22%;right:-8%}
+.aurora i:nth-child(3){background:var(--apricot);width:26vmax;height:26vmax;top:38%;left:46%;opacity:.28}
 
 /* ========== 4. GLASS PRIMITIVE ========== */
 .glass{position:relative;background:var(--glass);border:1px solid var(--edge);border-radius:26px;
@@ -167,9 +163,6 @@ footer{padding:2rem 0 3rem;color:var(--mute);font-size:.9rem;text-align:center}
 </head>
 <body>
 <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
-<canvas id="quarks" aria-hidden="true"></canvas>
-<div class="spot" aria-hidden="true"></div>
-
 <main>
   <header class="hero" id="top">
     <div class="wrap">
@@ -270,111 +263,6 @@ footer{padding:2rem 0 3rem;color:var(--mute);font-size:.9rem;text-align:center}
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-/* pointer spotlight */
-(function spotlight(){
-  if (calm) return;
-  addEventListener("pointermove", e => {
-    const s = document.documentElement.style;
-    s.setProperty("--cx", e.clientX + "px"); s.setProperty("--cy", e.clientY + "px");
-  }, { passive: true });
-})();
-
-/* quarks: drifting particles, gluon-like links and curved detector tracks */
-(function quarks(){
-  const cv = $("#quarks"), cx = cv.getContext("2d"), css = getComputedStyle(document.documentElement);
-  const LINK = 140, PULL = 190;
-  let W, H, dots = [], tracks = [], sprites = [], rgb = [];
-  const mouse = { x: -999, y: -999 };
-  const rand = (a, b) => a + Math.random() * (b - a);
-
-  function palette(){
-    rgb = ["--peri", "--lagoon", "--apricot"].map(v => {
-      const h = css.getPropertyValue(v).trim().replace("#", "");
-      return [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16));
-    });
-    sprites = rgb.map(c => {
-      const s = document.createElement("canvas"); s.width = s.height = 32;
-      const k = s.getContext("2d"), g = k.createRadialGradient(16, 16, 0, 16, 16, 16);
-      g.addColorStop(0, `rgba(${c},1)`); g.addColorStop(.25, `rgba(${c},.55)`); g.addColorStop(1, `rgba(${c},0)`);
-      k.fillStyle = g; k.fillRect(0, 0, 32, 32);
-      return s;
-    });
-  }
-
-  const dot = () => ({ x: rand(0, W), y: rand(0, H), vx: rand(-.25, .25), vy: rand(-.25, .25), c: Math.floor(rand(0, 3)), r: rand(5, 11) });
-
-  function spawn(){
-    const e = Math.floor(rand(0, 4));
-    const x = e === 0 ? -20 : e === 1 ? W + 20 : rand(0, W), y = e === 2 ? -20 : e === 3 ? H + 20 : rand(0, H);
-    const a = Math.atan2(H / 2 - y + rand(-H / 4, H / 4), W / 2 - x + rand(-W / 4, W / 4));
-    return { x, y, a, v: rand(2.2, 3.2), w: rand(.008, .02) * (Math.random() < .5 ? -1 : 1), c: Math.floor(rand(0, 3)), t: [] };
-  }
-
-  function step(t){
-    t.a += t.w; t.w = Math.sign(t.w) * Math.min(Math.abs(t.w) * 1.004, .09); t.v *= .9985;
-    t.x += Math.cos(t.a) * t.v; t.y += Math.sin(t.a) * t.v;
-    t.t.push(t.x, t.y); if (t.t.length > 150) t.t.splice(0, 2);
-    return t.v > 1 && t.x > -90 && t.x < W + 90 && t.y > -90 && t.y < H + 90;
-  }
-
-  function drift(p){
-    p.x += p.vx; p.y += p.vy;
-    if (p.x < -30) p.x = W + 30; else if (p.x > W + 30) p.x = -30;
-    if (p.y < -30) p.y = H + 30; else if (p.y > H + 30) p.y = -30;
-    const dx = mouse.x - p.x, dy = mouse.y - p.y;
-    if (dx * dx + dy * dy < PULL * PULL) { p.vx += dx * 2e-5; p.vy += dy * 2e-5; }
-    const s = Math.hypot(p.vx, p.vy);
-    if (s > .6) { p.vx *= .6 / s; p.vy *= .6 / s; }
-  }
-
-  function line(c, a, x1, y1, x2, y2, w){
-    cx.strokeStyle = `rgba(${rgb[c]},${a})`; cx.lineWidth = w;
-    cx.beginPath(); cx.moveTo(x1, y1); cx.lineTo(x2, y2); cx.stroke();
-  }
-
-  function drawTrack(t){
-    if (!calm && !step(t)) Object.assign(t, spawn());
-    const n = t.t.length / 2;
-    for (let i = 1; i < n; i++) line(t.c, (i / n) * .6, t.t[2 * i - 2], t.t[2 * i - 1], t.t[2 * i], t.t[2 * i + 1], 1 + (i / n) * .8);
-    if (n) cx.drawImage(sprites[t.c], t.x - 9, t.y - 9, 18, 18);
-  }
-
-  function frame(){
-    cx.clearRect(0, 0, W, H);
-    for (let i = 0; i < dots.length; i++) {
-      const p = dots[i];
-      if (!calm) drift(p);
-      for (let j = i + 1; j < dots.length; j++) {
-        const q = dots[j], d = Math.hypot(p.x - q.x, p.y - q.y);
-        if (d < LINK) line(p.c, (1 - d / LINK) * .38, p.x, p.y, q.x, q.y, 1);
-      }
-      const m = Math.hypot(p.x - mouse.x, p.y - mouse.y);
-      if (m < PULL) line(p.c, (1 - m / PULL) * .55, p.x, p.y, mouse.x, mouse.y, 1);
-      cx.drawImage(sprites[p.c], p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
-    }
-    tracks.forEach(drawTrack);
-    if (!calm) requestAnimationFrame(frame);
-  }
-
-  function fit(){
-    const dpr = Math.min(devicePixelRatio || 1, 2);
-    W = innerWidth; H = innerHeight;
-    cv.width = W * dpr; cv.height = H * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const n = Math.round(Math.min(110, Math.max(36, W * H / 17000))), k = W > 700 ? 5 : 3;
-    while (dots.length < n) dots.push(dot());
-    dots.length = n;
-    while (tracks.length < k) { const t = spawn(); for (let s = 0; s < 90; s++) step(t); tracks.push(t); }
-    tracks.length = k;
-  }
-
-  palette(); fit();
-  addEventListener("resize", fit);
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", palette);
-  addEventListener("pointermove", e => { mouse.x = e.clientX; mouse.y = e.clientY; }, { passive: true });
-  document.addEventListener("mouseleave", () => { mouse.x = mouse.y = -999; });
-  frame();
-})();
 
 /* 3D tilt + glare on glass cards */
 (function tilt(){
